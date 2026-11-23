@@ -60,6 +60,32 @@
     .header h1 { font-size: 2rem; margin-bottom: 0.4rem; }
     .header p { color: var(--muted); }
 
+    /* Live Stats Cards */
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    @media (max-width: 640px) { .stats-grid { grid-template-columns: 1fr; } }
+    .stat-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 1rem 1.2rem; text-align: center;
+      position: relative; overflow: hidden;
+    }
+    .stat-card::before {
+      content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: linear-gradient(90deg, var(--primary), var(--success));
+    }
+    .stat-label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; font-weight: 600; }
+    .stat-value { font-size: 1.8rem; font-weight: 800; color: var(--text); margin-top: 0.3rem; }
+    .stat-live {
+      display: inline-flex; align-items: center; gap: 0.35rem;
+      font-size: 0.72rem; color: var(--success); margin-top: 0.25rem; font-weight: 600;
+    }
+    .live-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--success);
+      box-shadow: 0 0 8px var(--success);
+    }
+
     /* AdSense Placeholder Banners */
     .ad-banner {
       background: rgba(30, 41, 59, 0.5); border: 2px dashed var(--border);
@@ -170,6 +196,25 @@
       <p id="mainSubtitle">Automatically flattens deep JSON objects into clean spreadsheet-ready CSV.</p>
     </div>
 
+    <!-- LIVE GLOBAL STATS BOXES -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Total Website Visits</div>
+        <div class="stat-value" id="statVisits">...</div>
+        <div class="stat-live"><span class="live-dot"></span> Live Global Counter</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total Tools Used / Creations</div>
+        <div class="stat-value" id="statCreations">...</div>
+        <div class="stat-live"><span class="live-dot"></span> All Portals Combined</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Active Users Online</div>
+        <div class="stat-value" id="statActiveUsers">1</div>
+        <div class="stat-live"><span class="live-dot"></span> Real-Time Presence</div>
+      </div>
+    </div>
+
     <!-- AdSense Top Banner Slot -->
     <div class="ad-banner">
       📢 AdSpace Banner (Google AdSense Ready - Top Slot)
@@ -193,7 +238,7 @@
           <button class="btn-outline" onclick="clearAllCsv()">🗑️ Clear</button>
         </div>
         <div class="tool-group">
-          <button class="btn-primary" onclick="convertJsonToCsv()">⚡ Convert to CSV</button>
+          <button class="btn-primary" onclick="convertJsonToCsv(true)">⚡ Convert to CSV</button>
           <button class="btn-outline" onclick="copyCsv()">📋 Copy CSV</button>
           <button class="btn-success" onclick="downloadCsv()">⬇️ Download CSV</button>
         </div>
@@ -219,8 +264,8 @@
           <button class="btn-outline" onclick="clearAllFormat()">🗑️ Clear</button>
         </div>
         <div class="tool-group">
-          <button class="btn-primary" onclick="formatJson()">✨ Format / Beautify</button>
-          <button class="btn-outline" onclick="minifyJson()">📦 Minify</button>
+          <button class="btn-primary" onclick="formatJson(true)">✨ Format / Beautify</button>
+          <button class="btn-outline" onclick="minifyJson(true)">📦 Minify</button>
           <button class="btn-outline" onclick="copyFormatted()">📋 Copy Result</button>
         </div>
       </div>
@@ -252,7 +297,7 @@
           <button class="btn-outline" onclick="clearAllScript()">🗑️ Clear</button>
         </div>
         <div class="tool-group">
-          <button class="btn-primary" onclick="generateScript()">⚡ Generate Script</button>
+          <button class="btn-primary" onclick="generateScript(true)">⚡ Generate Script</button>
           <button class="btn-outline" onclick="copyScript()">📋 Copy Script</button>
         </div>
       </div>
@@ -284,7 +329,7 @@
           <button class="btn-outline" onclick="clearAllPhotoExcel()">🗑️ Clear</button>
         </div>
         <div class="tool-group">
-          <button class="btn-primary" onclick="extractTableFromPhoto()">⚡ Extract Table to Excel</button>
+          <button class="btn-primary" onclick="extractTableFromPhoto(true)">⚡ Extract Table to Excel</button>
           <button class="btn-success" onclick="downloadExcelCsv()">⬇️ Download CSV/Excel</button>
         </div>
       </div>
@@ -372,6 +417,102 @@
     } catch (e) {
       console.warn("Supabase initialization error:", e);
     }
+
+    /* ================= LIVE GLOBAL STATS ENGINE ================= */
+    let currentVisits = 0;
+    let currentCreations = 0;
+
+    async function initGlobalStats() {
+      const visitsEl = document.getElementById('statVisits');
+      const creationsEl = document.getElementById('statCreations');
+
+      if (!supabaseClient) {
+        if (visitsEl) visitsEl.textContent = '1';
+        if (creationsEl) creationsEl.textContent = '0';
+        return;
+      }
+
+      try {
+        // Fetch current stats
+        const { data, error } = await supabaseClient
+          .from('site_stats')
+          .select('visits, creations')
+          .eq('id', 1)
+          .single();
+
+        if (data && !error) {
+          currentVisits = (data.visits || 0) + 1;
+          currentCreations = data.creations || 0;
+
+          if (visitsEl) visitsEl.textContent = currentVisits.toLocaleString();
+          if (creationsEl) creationsEl.textContent = currentCreations.toLocaleString();
+
+          // Save incremented visit count
+          await supabaseClient
+            .from('site_stats')
+            .update({ visits: currentVisits })
+            .eq('id', 1);
+        } else {
+          if (visitsEl) visitsEl.textContent = '1';
+          if (creationsEl) creationsEl.textContent = '0';
+        }
+      } catch (err) {
+        console.warn("Stats fetch failed:", err);
+        if (visitsEl) visitsEl.textContent = '1';
+        if (creationsEl) creationsEl.textContent = '0';
+      }
+
+      // Real-time Active Users Presence
+      try {
+        const room = supabaseClient.channel('online-users', {
+          config: { presence: { key: 'visitor-' + Math.random().toString(36).slice(2, 9) } }
+        });
+
+        room.on('presence', { event: 'sync' }, () => {
+          const state = room.presenceState();
+          const count = Object.keys(state).length || 1;
+          const activeEl = document.getElementById('statActiveUsers');
+          if (activeEl) activeEl.textContent = count.toLocaleString();
+        });
+
+        room.subscribe(async (status) => {
+          if (status === 'SUBSCRIBED') {
+            await room.track({ online_at: new Date().toISOString() });
+          }
+        });
+      } catch (e) {
+        console.warn("Presence channel error:", e);
+      }
+    }
+
+    async function incrementToolCreation() {
+      currentCreations += 1;
+      const creationsEl = document.getElementById('statCreations');
+      if (creationsEl) creationsEl.textContent = currentCreations.toLocaleString();
+
+      if (!supabaseClient) return;
+      try {
+        const { data } = await supabaseClient
+          .from('site_stats')
+          .select('creations')
+          .eq('id', 1)
+          .single();
+
+        const latest = (data?.creations ?? currentCreations - 1) + 1;
+        currentCreations = latest;
+        if (creationsEl) creationsEl.textContent = latest.toLocaleString();
+
+        await supabaseClient
+          .from('site_stats')
+          .update({ creations: latest })
+          .eq('id', 1);
+      } catch (err) {
+        console.warn("Creation increment failed:", err);
+      }
+    }
+
+    initGlobalStats();
+    /* ============================================================ */
 
     let authMode = 'signup';
 
@@ -639,7 +780,7 @@
       return res;
     }
 
-    function convertJsonToCsv() {
+    function convertJsonToCsv(countAction = false) {
       const inputEl = document.getElementById('jsonInput');
       const outputEl = document.getElementById('csvOutput');
       if (!inputEl || !outputEl) return;
@@ -670,6 +811,7 @@
           csvLines.push(values.join(','));
         }
         outputEl.value = csvLines.join('\n');
+        if (countAction) incrementToolCreation();
       } catch (err) {
         outputEl.value = '❌ INVALID JSON FORMAT ERROR:\n' + err.message;
       }
@@ -683,7 +825,7 @@
         const inputEl = document.getElementById('jsonInput');
         if (inputEl) {
           inputEl.value = e.target.result;
-          convertJsonToCsv();
+          convertJsonToCsv(true);
         }
       };
       reader.onerror = () => {
@@ -719,7 +861,7 @@
       const inputEl = document.getElementById('jsonInput');
       if (inputEl) {
         inputEl.value = JSON.stringify(sample, null, 2);
-        convertJsonToCsv();
+        convertJsonToCsv(false);
       }
     }
 
@@ -730,7 +872,7 @@
       if (outputEl) outputEl.value = '';
     }
 
-    function formatJson() {
+    function formatJson(countAction = false) {
       const raw = document.getElementById('formatInput')?.value.trim();
       const outputEl = document.getElementById('formatOutput');
       if (!outputEl) return;
@@ -742,12 +884,13 @@
       try {
         const parsed = JSON.parse(raw);
         outputEl.value = JSON.stringify(parsed, null, 2);
+        if (countAction) incrementToolCreation();
       } catch (err) {
         outputEl.value = '❌ INVALID JSON ERROR:\n' + err.message;
       }
     }
 
-    function minifyJson() {
+    function minifyJson(countAction = false) {
       const raw = document.getElementById('formatInput')?.value.trim();
       const outputEl = document.getElementById('formatOutput');
       if (!outputEl) return;
@@ -759,6 +902,7 @@
       try {
         const parsed = JSON.parse(raw);
         outputEl.value = JSON.stringify(parsed);
+        if (countAction) incrementToolCreation();
       } catch (err) {
         outputEl.value = '❌ INVALID JSON ERROR:\n' + err.message;
       }
@@ -776,7 +920,7 @@
       const inputEl = document.getElementById('formatInput');
       if (inputEl) {
         inputEl.value = JSON.stringify(sample);
-        formatJson();
+        formatJson(false);
       }
     }
 
@@ -787,7 +931,7 @@
       if (outputEl) outputEl.value = '';
     }
 
-    function generateScript() {
+    function generateScript(countAction = false) {
       const lang = document.getElementById('scriptLang')?.value || 'python';
       const promptEl = document.getElementById('scriptPrompt');
       const outputEl = document.getElementById('scriptOutput');
@@ -823,6 +967,7 @@
 
       outputEl.value = generated;
       consoleEl.textContent = '> Script generated successfully. Click "Run Code" to execute.';
+      if (countAction) incrementToolCreation();
     }
 
     function runScriptLocally() {
@@ -873,7 +1018,7 @@
       const promptEl = document.getElementById('scriptPrompt');
       if (promptEl) {
         promptEl.value = 'Write a python script that reads server access logs, parses IP addresses and error codes using Regular Expressions.';
-        generateScript();
+        generateScript(false);
       }
     }
 
@@ -902,24 +1047,25 @@
         const container = document.getElementById('imagePreviewContainer');
         if (container) {
           container.innerHTML = `<img src="${e.target.result}" style="max-width: 100%; max-height: 280px; object-fit: contain; border-radius: 4px;" />`;
-          extractTableFromPhoto();
+          extractTableFromPhoto(true);
         }
       };
       reader.readAsDataURL(file);
     }
 
-    function extractTableFromPhoto() {
+    function extractTableFromPhoto(countAction = false) {
       const outputEl = document.getElementById('photoExcelOutput');
       if (!outputEl) return;
       const mockCsv = `"ID","Product Name","Category","Price (PKR)","Stock"\n"1","Wireless Mouse","Accessories","2500","45"\n"2","Mechanical Keyboard","Hardware","8500","20"\n"3","HD Monitor","Displays","32000","12"\n"4","USB-C Hub","Accessories","4500","60"`;
       outputEl.value = mockCsv;
+      if (countAction) incrementToolCreation();
     }
 
     function loadSamplePhotoExcel() {
       const container = document.getElementById('imagePreviewContainer');
       if (container) {
         container.innerHTML = `<div style="border: 2px dashed var(--primary); padding: 1.5rem; border-radius: 6px; color: #60a5fa;">📊 Sample Invoice Table Image Loaded Successfully</div>`;
-        extractTableFromPhoto();
+        extractTableFromPhoto(false);
       }
     }
 
