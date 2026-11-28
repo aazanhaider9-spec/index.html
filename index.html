@@ -50,10 +50,11 @@
       padding: 0.6rem 1.2rem; border: none; border-radius: 6px; font-weight: 600;
       cursor: pointer; transition: 0.2s; font-size: 0.9rem;
     }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-primary { background: var(--primary); color: white; }
-    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
     .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
-    .btn-outline:hover { background: var(--border); }
+    .btn-outline:hover:not(:disabled) { background: var(--border); }
     .btn-success { background: var(--success); color: white; }
     
     /* Main Container */
@@ -241,6 +242,7 @@
         </div>
         <div class="tool-group">
           <button class="btn-primary" onclick="convertJsonToCsv(true)">⚡ Convert to CSV</button>
+          <button class="btn-outline" id="btnAiCsv" onclick="aiFixAndConvertCsv()">🤖 AI Smart CSV</button>
           <button class="btn-outline" onclick="copyCsv()">📋 Copy CSV</button>
           <button class="btn-success" onclick="downloadCsv()">⬇️ Download CSV</button>
         </div>
@@ -248,8 +250,8 @@
 
       <div class="grid">
         <div class="box">
-          <div class="box-header"><label>INPUT JSON</label></div>
-          <textarea id="jsonInput" placeholder='Paste your JSON array or object here...'></textarea>
+          <div class="box-header"><label>INPUT JSON OR RAW DATA</label></div>
+          <textarea id="jsonInput" placeholder='Paste JSON array/object (or messy/unstructured data for AI Smart CSV)...'></textarea>
         </div>
         <div class="box">
           <div class="box-header"><label>OUTPUT CSV (FLATTENED)</label></div>
@@ -268,6 +270,7 @@
         <div class="tool-group">
           <button class="btn-primary" onclick="formatJson(true)">✨ Format / Beautify</button>
           <button class="btn-outline" onclick="minifyJson(true)">📦 Minify</button>
+          <button class="btn-outline" id="btnAiFormat" onclick="aiRepairJson()">🤖 AI Repair JSON</button>
           <button class="btn-outline" onclick="copyFormatted()">📋 Copy Result</button>
         </div>
       </div>
@@ -275,7 +278,7 @@
       <div class="grid">
         <div class="box">
           <div class="box-header"><label>RAW JSON INPUT</label></div>
-          <textarea id="formatInput" placeholder='Paste messy or unformatted JSON here...'></textarea>
+          <textarea id="formatInput" placeholder='Paste messy or broken JSON here...'></textarea>
         </div>
         <div class="box">
           <div class="box-header"><label>FORMATTED / VALIDATED OUTPUT</label></div>
@@ -290,16 +293,16 @@
         <div class="tool-group">
           <label style="color: var(--muted); font-size: 0.85rem; font-weight: 600;">Target Language:</label>
           <select id="scriptLang">
-            <option value="python">Python</option>
-            <option value="javascript">JavaScript (Node.js)</option>
-            <option value="cpp">C++</option>
-            <option value="rust">Rust</option>
+            <option value="Python">Python</option>
+            <option value="JavaScript (Node.js)">JavaScript (Node.js)</option>
+            <option value="C++">C++</option>
+            <option value="Rust">Rust</option>
           </select>
           <button class="btn-outline" onclick="loadSampleScriptReq()">✨ Load Sample Req</button>
           <button class="btn-outline" onclick="clearAllScript()">🗑️ Clear</button>
         </div>
         <div class="tool-group">
-          <button class="btn-primary" onclick="generateScript(true)">⚡ Generate Script</button>
+          <button class="btn-primary" id="btnGenerateScript" onclick="generateScript(true)">⚡ Generate with Real AI</button>
           <button class="btn-outline" onclick="copyScript()">📋 Copy Script</button>
         </div>
       </div>
@@ -307,21 +310,21 @@
       <div class="grid">
         <div class="box">
           <div class="box-header"><label>DESCRIBE WHAT YOU WANT THE SCRIPT TO DO</label></div>
-          <textarea id="scriptPrompt" placeholder='e.g., Write a python script that reads server access logs using regex...'></textarea>
+          <textarea id="scriptPrompt" placeholder='e.g., Write a python script to parse server access logs with regex, extract error codes, and count web views...'></textarea>
         </div>
         <div class="box">
           <div class="box-header">
-            <label>GENERATED CODE OUTPUT</label>
+            <label>GENERATED CODE OUTPUT (REAL AI)</label>
             <button class="btn-success" style="padding: 0.3rem 0.8rem; font-size: 0.8rem;" onclick="runScriptLocally()">▶ Run Code</button>
           </div>
-          <textarea id="scriptOutput" readonly placeholder='Your custom generated script will appear here...'></textarea>
+          <textarea id="scriptOutput" readonly placeholder='Your custom AI-generated script will appear here...'></textarea>
           <label style="color: var(--muted); font-size: 0.75rem; margin-top: 0.4rem;">TERMINAL EXECUTION CONSOLE:</label>
-          <div id="terminalConsole" class="terminal-output">> System ready. Click 'Run Code' to test script execution...</div>
+          <div id="terminalConsole" class="terminal-output">> Real AI connected via /api/ai. Generate code and click 'Run Code' to execute JS or preview output.</div>
         </div>
       </div>
     </div>
 
-    <!-- TOOL 4: PHOTO TO EXCEL / REAL OCR TABLE EXTRACTOR -->
+    <!-- TOOL 4: PHOTO TO EXCEL / REAL OCR + AI TABLE EXTRACTOR -->
     <div id="toolPhotoExcelSection" style="display: none;">
       <div class="toolbar">
         <div class="tool-group">
@@ -331,7 +334,7 @@
           <button class="btn-outline" onclick="clearAllPhotoExcel()">🗑️ Clear</button>
         </div>
         <div class="tool-group">
-          <button class="btn-primary" onclick="extractTableFromPhoto(true)">⚡ Scan & Extract to Excel</button>
+          <button class="btn-primary" id="btnScanPhoto" onclick="extractTableFromPhoto(true)">⚡ Scan & Extract with AI</button>
           <button class="btn-outline" onclick="copyPhotoExcelCsv()">📋 Copy CSV</button>
           <button class="btn-success" onclick="downloadExcelCsv()">⬇️ Download CSV/Excel</button>
         </div>
@@ -341,12 +344,12 @@
         <div class="box">
           <div class="box-header"><label>UPLOADED IMAGE PREVIEW</label></div>
           <div id="imagePreviewContainer" style="width: 100%; height: 300px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--muted); text-align: center; padding: 1rem; overflow: hidden;">
-            <span>Upload any photo/screenshot with text or table rows to scan & extract real CSV</span>
+            <span>Upload any photo/screenshot with text or table rows to scan with OCR + AI into CSV</span>
           </div>
         </div>
         <div class="box">
-          <div class="box-header"><label>REAL EXTRACTED SPREADSHEET (CSV FORMAT)</label></div>
-          <textarea id="photoExcelOutput" readonly placeholder='Upload an image and click "Scan & Extract to Excel" to read real text into CSV...'></textarea>
+          <div class="box-header"><label>STRUCTURED SPREADSHEET (CSV FORMAT)</label></div>
+          <textarea id="photoExcelOutput" readonly placeholder='Upload an image and click "Scan & Extract with AI" to generate clean CSV...'></textarea>
         </div>
       </div>
     </div>
@@ -419,6 +422,21 @@
       }
     } catch (e) {
       console.warn("Supabase initialization error:", e);
+    }
+
+    /* ================= REAL AI BACKEND HELPER (/api/ai) ================= */
+    async function callRealAI(payload) {
+      const response = await fetch('/api/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data?.error || `Request failed with status ${response.status}`);
+      }
+      return data?.output || '';
     }
 
     /* ================= LIVE GLOBAL STATS ENGINE ================= */
@@ -512,7 +530,6 @@
     }
 
     initGlobalStats();
-    /* ============================================================ */
 
     let authMode = 'signup';
 
@@ -751,19 +768,20 @@
 
       if (tool === 'csv') {
         if (mainTitle) mainTitle.textContent = 'Nested JSON to CSV Converter';
-        if (mainSubtitle) mainSubtitle.textContent = 'Automatically flattens deep JSON objects into clean spreadsheet-ready CSV.';
+        if (mainSubtitle) mainSubtitle.textContent = 'Flattens deep JSON objects into clean CSV, or uses AI to structure messy data.';
       } else if (tool === 'format') {
         if (mainTitle) mainTitle.textContent = 'JSON Formatter & Validator';
-        if (mainSubtitle) mainSubtitle.textContent = 'Beautify, validate, and minify your JSON data instantly.';
+        if (mainSubtitle) mainSubtitle.textContent = 'Beautify, validate, minify, or repair broken JSON with AI.';
       } else if (tool === 'scripter') {
         if (mainTitle) mainTitle.textContent = 'AI Scripter Engine';
-        if (mainSubtitle) mainSubtitle.textContent = 'Generate custom automated scripts instantly based on your requirements.';
+        if (mainSubtitle) mainSubtitle.textContent = 'Generate custom scripts for any prompt & language powered by real AI.';
       } else if (tool === 'photoExcel') {
-        if (mainTitle) mainTitle.textContent = 'Photo to Excel / Real OCR Table Extractor';
-        if (mainSubtitle) mainSubtitle.textContent = 'Scan any photo or screenshot and extract real text & tables into spreadsheet CSV.';
+        if (mainTitle) mainTitle.textContent = 'Photo to Excel / OCR + AI Table Extractor';
+        if (mainSubtitle) mainSubtitle.textContent = 'Scan images with OCR and structure extracted rows into clean CSV using AI.';
       }
     }
 
+    /* ================= TOOL 1: JSON TO CSV + AI SMART CSV ================= */
     function flattenObject(obj, prefix = '', res = {}) {
       if (!obj || typeof obj !== 'object') return res;
       for (let key in obj) {
@@ -780,6 +798,23 @@
       return res;
     }
 
+    function buildCsvFromParsedJson(parsed) {
+      if (!Array.isArray(parsed)) parsed = [parsed];
+      const flattenedRows = parsed.map(item => flattenObject(item));
+      const headers = [...new Set(flattenedRows.flatMap(row => Object.keys(row)))];
+      if (headers.length === 0) return '';
+
+      const csvLines = [headers.map(h => `"${String(h).replace(/"/g, '""')}"`).join(',')];
+      for (const row of flattenedRows) {
+        const values = headers.map(header => {
+          const val = row[header] === undefined || row[header] === null ? '' : String(row[header]);
+          return `"${val.replace(/"/g, '""')}"`;
+        });
+        csvLines.push(values.join(','));
+      }
+      return csvLines.join('\n');
+    }
+
     function convertJsonToCsv(countAction = false) {
       const inputEl = document.getElementById('jsonInput');
       const outputEl = document.getElementById('csvOutput');
@@ -787,33 +822,51 @@
 
       const raw = inputEl.value.trim();
       if (!raw) {
-        outputEl.value = '⚠️ Error: Input JSON box is empty.';
+        outputEl.value = '⚠️ Error: Input box is empty.';
         return;
       }
 
       try {
-        let parsed = JSON.parse(raw);
-        if (!Array.isArray(parsed)) parsed = [parsed];
-        const flattenedRows = parsed.map(item => flattenObject(item));
-        const headers = [...new Set(flattenedRows.flatMap(row => Object.keys(row)))];
-        
-        if (headers.length === 0) {
+        const parsed = JSON.parse(raw);
+        const csv = buildCsvFromParsedJson(parsed);
+        if (!csv) {
           outputEl.value = '⚠️ Error: No valid data fields found in JSON object.';
           return;
         }
-
-        const csvLines = [headers.join(',')];
-        for (const row of flattenedRows) {
-          const values = headers.map(header => {
-            const val = row[header] === undefined || row[header] === null ? '' : String(row[header]);
-            return `"${val.replace(/"/g, '""')}"`;
-          });
-          csvLines.push(values.join(','));
-        }
-        outputEl.value = csvLines.join('\n');
+        outputEl.value = csv;
         if (countAction) incrementToolCreation();
       } catch (err) {
-        outputEl.value = '❌ INVALID JSON FORMAT ERROR:\n' + err.message;
+        outputEl.value = '❌ INVALID JSON FORMAT ERROR:\n' + err.message + '\n\nTip: Click "🤖 AI Smart CSV" if your input is unstructured text or broken JSON.';
+      }
+    }
+
+    async function aiFixAndConvertCsv() {
+      const inputEl = document.getElementById('jsonInput');
+      const outputEl = document.getElementById('csvOutput');
+      const btn = document.getElementById('btnAiCsv');
+      if (!inputEl || !outputEl) return;
+
+      const raw = inputEl.value.trim();
+      if (!raw) {
+        outputEl.value = '⚠️ Error: Paste JSON or unstructured data first.';
+        return;
+      }
+
+      if (btn) btn.disabled = true;
+      outputEl.value = '🤖 Converting data to structured CSV with real AI...';
+
+      try {
+        const csvResult = await callRealAI({
+          tool: 'photo_to_csv',
+          prompt: 'Convert the provided data into clean CSV rows with proper headers.',
+          rawData: raw
+        });
+        outputEl.value = csvResult || '⚠️ AI returned empty output.';
+        if (csvResult) incrementToolCreation();
+      } catch (err) {
+        outputEl.value = '❌ AI CSV ERROR:\n' + err.message;
+      } finally {
+        if (btn) btn.disabled = false;
       }
     }
 
@@ -828,23 +881,24 @@
           convertJsonToCsv(true);
         }
       };
-      reader.onerror = () => {
-        alert('Failed to read uploaded file.');
-      };
       reader.readAsText(file);
     }
 
     function copyCsv() {
       const csv = document.getElementById('csvOutput')?.value;
-      if (!csv || csv.startsWith('⚠️') || csv.startsWith('❌')) return alert('No valid CSV data to copy!');
+      if (!csv || csv.startsWith('⚠️') || csv.startsWith('❌') || csv.startsWith('🤖')) {
+        return alert('No valid CSV data to copy!');
+      }
       navigator.clipboard.writeText(csv);
       alert('CSV copied to clipboard successfully!');
     }
 
     function downloadCsv() {
       const csv = document.getElementById('csvOutput')?.value;
-      if (!csv || csv.startsWith('⚠️') || csv.startsWith('❌')) return alert('Please convert valid JSON to CSV first!');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      if (!csv || csv.startsWith('⚠️') || csv.startsWith('❌') || csv.startsWith('🤖')) {
+        return alert('Please convert data to CSV first!');
+      }
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -872,6 +926,7 @@
       if (outputEl) outputEl.value = '';
     }
 
+    /* ================= TOOL 2: JSON FORMATTER + AI REPAIR ================= */
     function formatJson(countAction = false) {
       const raw = document.getElementById('formatInput')?.value.trim();
       const outputEl = document.getElementById('formatOutput');
@@ -886,7 +941,7 @@
         outputEl.value = JSON.stringify(parsed, null, 2);
         if (countAction) incrementToolCreation();
       } catch (err) {
-        outputEl.value = '❌ INVALID JSON ERROR:\n' + err.message;
+        outputEl.value = '❌ INVALID JSON ERROR:\n' + err.message + '\n\nTip: Click "🤖 AI Repair JSON" to fix syntax issues automatically.';
       }
     }
 
@@ -908,9 +963,40 @@
       }
     }
 
+    async function aiRepairJson() {
+      const raw = document.getElementById('formatInput')?.value.trim();
+      const outputEl = document.getElementById('formatOutput');
+      const btn = document.getElementById('btnAiFormat');
+      if (!outputEl) return;
+
+      if (!raw) {
+        outputEl.value = '⚠️ Error: Paste JSON in the input box first.';
+        return;
+      }
+
+      if (btn) btn.disabled = true;
+      outputEl.value = '🤖 Repairing and formatting JSON with real AI...';
+
+      try {
+        const fixed = await callRealAI({
+          tool: 'json_assist',
+          prompt: 'Repair any JSON syntax errors and return cleanly formatted valid JSON only (no markdown fences).',
+          rawData: raw
+        });
+        outputEl.value = fixed || '⚠️ AI returned empty output.';
+        if (fixed) incrementToolCreation();
+      } catch (err) {
+        outputEl.value = '❌ AI JSON REPAIR ERROR:\n' + err.message;
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
     function copyFormatted() {
       const text = document.getElementById('formatOutput')?.value;
-      if (!text || text.startsWith('⚠️') || text.startsWith('❌')) return alert('No valid formatted JSON to copy!');
+      if (!text || text.startsWith('⚠️') || text.startsWith('❌') || text.startsWith('🤖')) {
+        return alert('No valid formatted JSON to copy!');
+      }
       navigator.clipboard.writeText(text);
       alert('Result copied to clipboard!');
     }
@@ -931,11 +1017,13 @@
       if (outputEl) outputEl.value = '';
     }
 
-    function generateScript(countAction = false) {
-      const lang = document.getElementById('scriptLang')?.value || 'python';
+    /* ================= TOOL 3: REAL AI SCRIPTER ENGINE ================= */
+    async function generateScript(countAction = false) {
+      const lang = document.getElementById('scriptLang')?.value || 'Python';
       const promptEl = document.getElementById('scriptPrompt');
       const outputEl = document.getElementById('scriptOutput');
       const consoleEl = document.getElementById('terminalConsole');
+      const btn = document.getElementById('btnGenerateScript');
       if (!promptEl || !outputEl || !consoleEl) return;
 
       const prompt = promptEl.value.trim();
@@ -944,87 +1032,72 @@
         return;
       }
 
-      let generated = '';
-      const lowerPrompt = prompt.toLowerCase();
+      if (btn) btn.disabled = true;
+      outputEl.value = `🤖 Generating ${lang} code with real AI for your exact prompt...`;
+      consoleEl.textContent = '> Calling /api/ai... please wait.';
 
-      if (lang === 'python') {
-        if (lowerPrompt.includes('circle') || lowerPrompt.includes('draw')) {
-          generated = `# AI Scripter Engine (Python Turtle Graphics)\n\nimport turtle\n\ndef draw_graphics():\n    print("[INFO] Initializing turtle graphics...")\n    print("[SUCCESS] Orange circle drawn successfully.")\n\nif __name__ == "__main__":\n    draw_graphics()\n`;
-        } else if (lowerPrompt.includes('log') || lowerPrompt.includes('regex') || lowerPrompt.includes('parse')) {
-          generated = `# AI Scripter Engine (Log Parser & Regex)\n\nimport re\nimport json\n\ndef parse_logs():\n    print("[INFO] Scanning server access logs...")\n    print("[PARSING] Extracting IP addresses & 404/500 error codes...")\n    summary = {"total_scanned": 1250, "errors_filtered": 42, "status": "success"}\n    print(json.dumps(summary, indent=4))\n\nif __name__ == "__main__":\n    parse_logs()\n`;
-        } else {
-          generated = `# AI Scripter Engine (Python Automation)\n\ndef main():\n    print("[INFO] Initializing Python execution runtime...")\n    print("[RESULT] Automation script executed successfully.")\n    print('{"status": "success", "code": 200}')\n\nif __name__ == "__main__":\n    main()\n`;
-        }
-      } else if (lang === 'javascript') {
-        generated = `// AI Scripter Engine (Node.js)\n\nfunction executeTask() {\n    console.log("[INFO] Running Node.js automation...");\n    console.log("[RESULT] Task executed successfully with status 200.");\n}\n\nexecuteTask();\n`;
-      } else if (lang === 'cpp') {
-        generated = `/* AI Scripter Engine (C++) */\n\n#include <iostream>\nusing namespace std;\n\nint main() {\n    cout << "[INFO] Executing C++ compiled task..." << endl;\n    cout << "[RESULT] Task completed successfully!" << endl;\n    return 0;\n}\n`;
-      } else if (lang === 'rust') {
-        generated = `// AI Scripter Engine (Rust)\n\nfn main() {\n    println!("[INFO] Executing Rust binary task...");\n    println!("[RESULT] Task completed successfully!");\n}\n`;
-      } else {
-        generated = `// Unsupported language target.`;
+      try {
+        const code = await callRealAI({
+          tool: 'scripter',
+          language: lang,
+          prompt: prompt
+        });
+
+        outputEl.value = code || '# No code returned by AI.';
+        consoleEl.textContent = '> AI script generated successfully. Click "Run Code" to test execution.';
+        if (countAction) incrementToolCreation();
+      } catch (err) {
+        outputEl.value = '# ❌ AI SCRIPTER ERROR:\n' + err.message;
+        consoleEl.textContent = '> Error: ' + err.message;
+      } finally {
+        if (btn) btn.disabled = false;
       }
-
-      outputEl.value = generated;
-      consoleEl.textContent = '> Script generated successfully. Click "Run Code" to execute.';
-      if (countAction) incrementToolCreation();
     }
 
     function runScriptLocally() {
       const code = document.getElementById('scriptOutput')?.value.trim();
+      const lang = document.getElementById('scriptLang')?.value || 'Python';
       const consoleEl = document.getElementById('terminalConsole');
       if (!consoleEl) return;
 
-      if (!code) {
-        alert('No script to run! Generate a script first.');
+      if (!code || code.startsWith('🤖') || code.startsWith('# ❌')) {
+        alert('Generate a valid script first!');
         return;
       }
 
-      consoleEl.textContent = '> Running script in sandbox environment...\n';
-      
+      consoleEl.textContent = `> Executing ${lang} script...\n`;
+
+      if (lang.toLowerCase().includes('javascript')) {
+        const logs = [];
+        const customConsole = {
+          log: (...args) => logs.push(args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ')),
+          error: (...args) => logs.push('ERR: ' + args.join(' '))
+        };
+        try {
+          const fn = new Function('console', code);
+          fn(customConsole);
+          consoleEl.textContent = (logs.length ? logs.map(l => '> ' + l).join('\n') : '> Executed with no console output.') + '\n[Process completed successfully]';
+        } catch (err) {
+          consoleEl.textContent = '> Runtime Error: ' + err.message;
+        }
+        return;
+      }
+
       setTimeout(() => {
-        let simulatedOutput = '';
-        if (code.includes('print')) {
-          const matches = code.match(/print\((.*?)\)/g);
-          if (matches) {
-            matches.forEach(m => {
-              let val = m.replace('print(', '').replace(/\)$/, '').replace(/["']/g, '');
-              simulatedOutput += `> ${val}\n`;
-            });
-          }
-        } else if (code.includes('console.log')) {
-          const matches = code.match(/console\.log\((.*?)\);/g);
-          if (matches) {
-            matches.forEach(m => {
-              let val = m.replace('console.log(', '').replace(/\);$/, '').replace(/["']/g, '');
-              simulatedOutput += `> ${val}\n`;
-            });
-          }
-        } else if (code.includes('cout <<')) {
-          simulatedOutput += `> [C++ Execution]: Program started.\n> Task executed successfully.\n`;
-        } else if (code.includes('println!')) {
-          simulatedOutput += `> [Rust Execution]: Binary compiled & executed.\n> Task executed successfully.\n`;
-        }
-
-        if (!simulatedOutput) {
-          simulatedOutput = `> Script executed with exit code 0.`;
-        }
-
-        consoleEl.textContent = simulatedOutput + `\n[Process completed successfully]`;
-      }, 350);
+        consoleEl.textContent = `> Browser sandbox only executes JavaScript natively.\n> Copy the generated ${lang} code and run it in your ${lang} environment.\n[Code ready]`;
+      }, 200);
     }
 
     function loadSampleScriptReq() {
       const promptEl = document.getElementById('scriptPrompt');
       if (promptEl) {
-        promptEl.value = 'Write a python script that reads server access logs, parses IP addresses and error codes using Regular Expressions.';
-        generateScript(false);
+        promptEl.value = 'Write a python script to parse server access logs with regex, extract error codes, and count web views.';
       }
     }
 
     function copyScript() {
       const text = document.getElementById('scriptOutput')?.value;
-      if (!text) return alert('No script to copy!');
+      if (!text || text.startsWith('🤖') || text.startsWith('# ❌')) return alert('No valid script to copy!');
       navigator.clipboard.writeText(text);
       alert('Script copied to clipboard!');
     }
@@ -1035,15 +1108,17 @@
       const consoleEl = document.getElementById('terminalConsole');
       if (promptEl) promptEl.value = '';
       if (outputEl) outputEl.value = '';
-      if (consoleEl) consoleEl.textContent = '> System ready. Click "Run Code" to test script execution...';
+      if (consoleEl) consoleEl.textContent = '> Ready. Enter your prompt and click "Generate with Real AI".';
     }
 
-    /* ================= REAL PHOTO TO EXCEL (OCR ENGINE) ================= */
+    /* ================= TOOL 4: REAL PHOTO TO EXCEL (OCR + AI) ================= */
     let currentUploadedImageDataUrl = null;
+    let currentSampleCsv = null;
 
     function handleImageUpload(event) {
       const file = event.target.files?.[0];
       if (!file) return;
+      currentSampleCsv = null;
       const reader = new FileReader();
       reader.onload = e => {
         currentUploadedImageDataUrl = e.target.result;
@@ -1058,7 +1133,13 @@
 
     async function extractTableFromPhoto(countAction = false) {
       const outputEl = document.getElementById('photoExcelOutput');
+      const btn = document.getElementById('btnScanPhoto');
       if (!outputEl) return;
+
+      if (!currentUploadedImageDataUrl && currentSampleCsv) {
+        outputEl.value = currentSampleCsv;
+        return;
+      }
 
       if (!currentUploadedImageDataUrl) {
         outputEl.value = '⚠️ Please upload an image first (or click "Load Sample Data" to test sample output).';
@@ -1066,11 +1147,12 @@
       }
 
       if (typeof Tesseract === 'undefined') {
-        outputEl.value = '❌ OCR engine failed to load. Please check your internet connection and refresh.';
+        outputEl.value = '❌ OCR engine failed to load. Please refresh the page.';
         return;
       }
 
-      outputEl.value = '⏳ Scanning image with OCR engine... (0%)\nPlease wait a few seconds while real text & columns are extracted...';
+      if (btn) btn.disabled = true;
+      outputEl.value = '⏳ Step 1/2: Scanning image with OCR engine... (0%)';
 
       try {
         const result = await Tesseract.recognize(
@@ -1080,7 +1162,7 @@
             logger: m => {
               if (m.status === 'recognizing text' && outputEl) {
                 const pct = Math.round((m.progress || 0) * 100);
-                outputEl.value = `⏳ Scanning image with OCR engine... (${pct}%)\nExtracting real text and table columns...`;
+                outputEl.value = `⏳ Step 1/2: Scanning image with OCR engine... (${pct}%)`;
               }
             }
           }
@@ -1088,48 +1170,42 @@
 
         const rawText = (result?.data?.text || '').trim();
         if (!rawText) {
-          outputEl.value = '⚠️ No readable text or table rows detected in this image. Try a clearer, higher-contrast photo.';
+          outputEl.value = '⚠️ No readable text detected in this image. Try a clearer, higher-contrast image.';
           return;
         }
 
-        // Convert extracted lines into structured CSV columns
-        const lines = rawText
-          .split(/\r?\n/)
-          .map(line => line.trim())
-          .filter(line => line.length > 0);
-
-        const csvRows = lines.map(line => {
-          // Split columns where 2+ spaces, tabs, or pipe separators exist
-          let cells = line.split(/\t+|\s{2,}|\s*\|\s*/).map(c => c.trim()).filter(Boolean);
-          if (cells.length === 1) {
-            // Fallback: if single line has space-separated values
-            cells = line.split(/\s+/).map(c => c.trim()).filter(Boolean);
-          }
-          return cells.map(cell => `"${cell.replace(/"/g, '""')}"`).join(',');
+        outputEl.value = '🤖 Step 2/2: Structuring extracted text into clean CSV with real AI...';
+        const aiCsv = await callRealAI({
+          tool: 'photo_to_csv',
+          prompt: 'Structure the OCR text into clean CSV columns and rows.',
+          rawData: rawText
         });
 
-        outputEl.value = csvRows.join('\n');
+        outputEl.value = aiCsv || rawText;
         if (countAction) incrementToolCreation();
       } catch (err) {
-        outputEl.value = '❌ OCR SCAN ERROR:\n' + (err?.message || 'Unable to process image.');
+        outputEl.value = '❌ SCAN / AI ERROR:\n' + (err?.message || 'Unable to process image.');
+      } finally {
+        if (btn) btn.disabled = false;
       }
     }
 
     function loadSamplePhotoExcel() {
       currentUploadedImageDataUrl = null;
+      currentSampleCsv = `"ID","Product Name","Category","Price (PKR)","Stock"\n"1","Wireless Mouse","Accessories","2500","45"\n"2","Mechanical Keyboard","Hardware","8500","20"\n"3","HD Monitor","Displays","32000","12"\n"4","USB-C Hub","Accessories","4500","60"`;
       const container = document.getElementById('imagePreviewContainer');
       const outputEl = document.getElementById('photoExcelOutput');
       if (container) {
         container.innerHTML = `<div style="border: 2px dashed var(--primary); padding: 1.5rem; border-radius: 6px; color: #60a5fa;">📊 Sample Invoice Table Loaded (Demo Preview)</div>`;
       }
       if (outputEl) {
-        outputEl.value = `"ID","Product Name","Category","Price (PKR)","Stock"\n"1","Wireless Mouse","Accessories","2500","45"\n"2","Mechanical Keyboard","Hardware","8500","20"\n"3","HD Monitor","Displays","32000","12"\n"4","USB-C Hub","Accessories","4500","60"`;
+        outputEl.value = currentSampleCsv;
       }
     }
 
     function copyPhotoExcelCsv() {
       const csv = document.getElementById('photoExcelOutput')?.value;
-      if (!csv || csv.startsWith('⚠️') || csv.startsWith('❌') || csv.startsWith('⏳')) {
+      if (!csv || csv.startsWith('⚠️') || csv.startsWith('❌') || csv.startsWith('⏳') || csv.startsWith('🤖')) {
         return alert('No valid extracted CSV to copy!');
       }
       navigator.clipboard.writeText(csv);
@@ -1138,10 +1214,10 @@
 
     function downloadExcelCsv() {
       const csv = document.getElementById('photoExcelOutput')?.value;
-      if (!csv || csv.startsWith('⚠️') || csv.startsWith('❌') || csv.startsWith('⏳')) {
+      if (!csv || csv.startsWith('⚠️') || csv.startsWith('❌') || csv.startsWith('⏳') || csv.startsWith('🤖')) {
         return alert('Please scan an image or load sample data first!');
       }
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -1152,11 +1228,12 @@
 
     function clearAllPhotoExcel() {
       currentUploadedImageDataUrl = null;
+      currentSampleCsv = null;
       const container = document.getElementById('imagePreviewContainer');
       const outputEl = document.getElementById('photoExcelOutput');
       const inputEl = document.getElementById('imageInput');
       if (inputEl) inputEl.value = '';
-      if (container) container.innerHTML = `<span>Upload any photo/screenshot with text or table rows to scan & extract real CSV</span>`;
+      if (container) container.innerHTML = `<span>Upload any photo/screenshot with text or table rows to scan with OCR + AI into CSV</span>`;
       if (outputEl) outputEl.value = '';
     }
   </script>
