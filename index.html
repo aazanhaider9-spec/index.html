@@ -20,6 +20,8 @@
 
   <!-- Supabase JS CDN -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Tesseract.js Real OCR Engine CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
     :root {
       --bg: #0f172a;
@@ -319,7 +321,7 @@
       </div>
     </div>
 
-    <!-- TOOL 4: PHOTO TO EXCEL / TABLE EXTRACTOR -->
+    <!-- TOOL 4: PHOTO TO EXCEL / REAL OCR TABLE EXTRACTOR -->
     <div id="toolPhotoExcelSection" style="display: none;">
       <div class="toolbar">
         <div class="tool-group">
@@ -329,21 +331,22 @@
           <button class="btn-outline" onclick="clearAllPhotoExcel()">🗑️ Clear</button>
         </div>
         <div class="tool-group">
-          <button class="btn-primary" onclick="extractTableFromPhoto(true)">⚡ Extract Table to Excel</button>
+          <button class="btn-primary" onclick="extractTableFromPhoto(true)">⚡ Scan & Extract to Excel</button>
+          <button class="btn-outline" onclick="copyPhotoExcelCsv()">📋 Copy CSV</button>
           <button class="btn-success" onclick="downloadExcelCsv()">⬇️ Download CSV/Excel</button>
         </div>
       </div>
 
       <div class="grid">
         <div class="box">
-          <div class="box-header"><label>UPLOADED IMAGE PREVIEW / RAW EXTRACT</label></div>
-          <div id="imagePreviewContainer" style="width: 100%; height: 300px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--muted); text-align: center; padding: 1rem;">
-            <span>Upload an image containing tabular data or click 'Load Sample Data'</span>
+          <div class="box-header"><label>UPLOADED IMAGE PREVIEW</label></div>
+          <div id="imagePreviewContainer" style="width: 100%; height: 300px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--muted); text-align: center; padding: 1rem; overflow: hidden;">
+            <span>Upload any photo/screenshot with text or table rows to scan & extract real CSV</span>
           </div>
         </div>
         <div class="box">
-          <div class="box-header"><label>EXTRACTED SPREADSHEET (CSV FORMAT)</label></div>
-          <textarea id="photoExcelOutput" readonly placeholder='Extracted spreadsheet table rows will appear here...'></textarea>
+          <div class="box-header"><label>REAL EXTRACTED SPREADSHEET (CSV FORMAT)</label></div>
+          <textarea id="photoExcelOutput" readonly placeholder='Upload an image and click "Scan & Extract to Excel" to read real text into CSV...'></textarea>
         </div>
       </div>
     </div>
@@ -433,7 +436,6 @@
       }
 
       try {
-        // Fetch current stats
         const { data, error } = await supabaseClient
           .from('site_stats')
           .select('visits, creations')
@@ -447,7 +449,6 @@
           if (visitsEl) visitsEl.textContent = currentVisits.toLocaleString();
           if (creationsEl) creationsEl.textContent = currentCreations.toLocaleString();
 
-          // Save incremented visit count
           await supabaseClient
             .from('site_stats')
             .update({ visits: currentVisits })
@@ -462,7 +463,6 @@
         if (creationsEl) creationsEl.textContent = '0';
       }
 
-      // Real-time Active Users Presence
       try {
         const room = supabaseClient.channel('online-users', {
           config: { presence: { key: 'visitor-' + Math.random().toString(36).slice(2, 9) } }
@@ -759,8 +759,8 @@
         if (mainTitle) mainTitle.textContent = 'AI Scripter Engine';
         if (mainSubtitle) mainSubtitle.textContent = 'Generate custom automated scripts instantly based on your requirements.';
       } else if (tool === 'photoExcel') {
-        if (mainTitle) mainTitle.textContent = 'Photo to Excel / Table Extractor';
-        if (mainSubtitle) mainSubtitle.textContent = 'Extract tabular data from images or documents into clean spreadsheet CSV.';
+        if (mainTitle) mainTitle.textContent = 'Photo to Excel / Real OCR Table Extractor';
+        if (mainSubtitle) mainSubtitle.textContent = 'Scan any photo or screenshot and extract real text & tables into spreadsheet CSV.';
       }
     }
 
@@ -1038,40 +1038,109 @@
       if (consoleEl) consoleEl.textContent = '> System ready. Click "Run Code" to test script execution...';
     }
 
-    /* PHOTO TO EXCEL FUNCTIONS */
+    /* ================= REAL PHOTO TO EXCEL (OCR ENGINE) ================= */
+    let currentUploadedImageDataUrl = null;
+
     function handleImageUpload(event) {
       const file = event.target.files?.[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = e => {
+        currentUploadedImageDataUrl = e.target.result;
         const container = document.getElementById('imagePreviewContainer');
         if (container) {
-          container.innerHTML = `<img src="${e.target.result}" style="max-width: 100%; max-height: 280px; object-fit: contain; border-radius: 4px;" />`;
-          extractTableFromPhoto(true);
+          container.innerHTML = `<img src="${currentUploadedImageDataUrl}" style="max-width: 100%; max-height: 280px; object-fit: contain; border-radius: 4px;" />`;
         }
+        extractTableFromPhoto(true);
       };
       reader.readAsDataURL(file);
     }
 
-    function extractTableFromPhoto(countAction = false) {
+    async function extractTableFromPhoto(countAction = false) {
       const outputEl = document.getElementById('photoExcelOutput');
       if (!outputEl) return;
-      const mockCsv = `"ID","Product Name","Category","Price (PKR)","Stock"\n"1","Wireless Mouse","Accessories","2500","45"\n"2","Mechanical Keyboard","Hardware","8500","20"\n"3","HD Monitor","Displays","32000","12"\n"4","USB-C Hub","Accessories","4500","60"`;
-      outputEl.value = mockCsv;
-      if (countAction) incrementToolCreation();
+
+      if (!currentUploadedImageDataUrl) {
+        outputEl.value = '⚠️ Please upload an image first (or click "Load Sample Data" to test sample output).';
+        return;
+      }
+
+      if (typeof Tesseract === 'undefined') {
+        outputEl.value = '❌ OCR engine failed to load. Please check your internet connection and refresh.';
+        return;
+      }
+
+      outputEl.value = '⏳ Scanning image with OCR engine... (0%)\nPlease wait a few seconds while real text & columns are extracted...';
+
+      try {
+        const result = await Tesseract.recognize(
+          currentUploadedImageDataUrl,
+          'eng',
+          {
+            logger: m => {
+              if (m.status === 'recognizing text' && outputEl) {
+                const pct = Math.round((m.progress || 0) * 100);
+                outputEl.value = `⏳ Scanning image with OCR engine... (${pct}%)\nExtracting real text and table columns...`;
+              }
+            }
+          }
+        );
+
+        const rawText = (result?.data?.text || '').trim();
+        if (!rawText) {
+          outputEl.value = '⚠️ No readable text or table rows detected in this image. Try a clearer, higher-contrast photo.';
+          return;
+        }
+
+        // Convert extracted lines into structured CSV columns
+        const lines = rawText
+          .split(/\r?\n/)
+          .map(line => line.trim())
+          .filter(line => line.length > 0);
+
+        const csvRows = lines.map(line => {
+          // Split columns where 2+ spaces, tabs, or pipe separators exist
+          let cells = line.split(/\t+|\s{2,}|\s*\|\s*/).map(c => c.trim()).filter(Boolean);
+          if (cells.length === 1) {
+            // Fallback: if single line has space-separated values
+            cells = line.split(/\s+/).map(c => c.trim()).filter(Boolean);
+          }
+          return cells.map(cell => `"${cell.replace(/"/g, '""')}"`).join(',');
+        });
+
+        outputEl.value = csvRows.join('\n');
+        if (countAction) incrementToolCreation();
+      } catch (err) {
+        outputEl.value = '❌ OCR SCAN ERROR:\n' + (err?.message || 'Unable to process image.');
+      }
     }
 
     function loadSamplePhotoExcel() {
+      currentUploadedImageDataUrl = null;
       const container = document.getElementById('imagePreviewContainer');
+      const outputEl = document.getElementById('photoExcelOutput');
       if (container) {
-        container.innerHTML = `<div style="border: 2px dashed var(--primary); padding: 1.5rem; border-radius: 6px; color: #60a5fa;">📊 Sample Invoice Table Image Loaded Successfully</div>`;
-        extractTableFromPhoto(false);
+        container.innerHTML = `<div style="border: 2px dashed var(--primary); padding: 1.5rem; border-radius: 6px; color: #60a5fa;">📊 Sample Invoice Table Loaded (Demo Preview)</div>`;
       }
+      if (outputEl) {
+        outputEl.value = `"ID","Product Name","Category","Price (PKR)","Stock"\n"1","Wireless Mouse","Accessories","2500","45"\n"2","Mechanical Keyboard","Hardware","8500","20"\n"3","HD Monitor","Displays","32000","12"\n"4","USB-C Hub","Accessories","4500","60"`;
+      }
+    }
+
+    function copyPhotoExcelCsv() {
+      const csv = document.getElementById('photoExcelOutput')?.value;
+      if (!csv || csv.startsWith('⚠️') || csv.startsWith('❌') || csv.startsWith('⏳')) {
+        return alert('No valid extracted CSV to copy!');
+      }
+      navigator.clipboard.writeText(csv);
+      alert('Extracted CSV copied to clipboard!');
     }
 
     function downloadExcelCsv() {
       const csv = document.getElementById('photoExcelOutput')?.value;
-      if (!csv) return alert('No extracted table data to download!');
+      if (!csv || csv.startsWith('⚠️') || csv.startsWith('❌') || csv.startsWith('⏳')) {
+        return alert('Please scan an image or load sample data first!');
+      }
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -1082,9 +1151,12 @@
     }
 
     function clearAllPhotoExcel() {
+      currentUploadedImageDataUrl = null;
       const container = document.getElementById('imagePreviewContainer');
       const outputEl = document.getElementById('photoExcelOutput');
-      if (container) container.innerHTML = `<span>Upload an image containing tabular data or click 'Load Sample Data'</span>`;
+      const inputEl = document.getElementById('imageInput');
+      if (inputEl) inputEl.value = '';
+      if (container) container.innerHTML = `<span>Upload any photo/screenshot with text or table rows to scan & extract real CSV</span>`;
       if (outputEl) outputEl.value = '';
     }
   </script>
