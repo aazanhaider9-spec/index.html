@@ -36,9 +36,11 @@ export default async function handler(req, res) {
       userMessage = prompt || rawData;
     }
 
-    const endpoint = `[https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$](https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$){encodeURIComponent(apiKey)}`;
+    const url =
+      "[https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=](https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=)" +
+      encodeURIComponent(apiKey);
 
-    const geminiResponse = await fetch(endpoint, {
+    const geminiResponse = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -68,8 +70,10 @@ export default async function handler(req, res) {
         .join("")
         .trim() || "";
 
-    // Agar AI ne ```python ... ``` laga diya ho toh clean kar do
-    outputText = outputText.replace(/^```[a-zA-Z]*\n?/, "").replace(/\n?```$/, "").trim();
+    outputText = outputText
+      .replace(/^```[a-zA-Z]*\n?/, "")
+      .replace(/\n?```$/, "")
+      .trim();
 
     return res.status(200).json({ output: outputText });
   } catch (err) {
